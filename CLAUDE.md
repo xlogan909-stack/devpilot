@@ -68,6 +68,15 @@ Usage:   every LLM call logs tenant, repo, feature (triage/review/RAG), provider
 Privacy: secrets/PII redacted before any LLM call · logs trimmed · nothing stored longer than needed
 ```
 
+**CI-agnostic core (Ports & Adapters).** The triage engine never imports GitHub code. Each CI/SCM is an adapter that maps its events into one `FailureEvent { repo, commit, job, logs, changedFiles }` and posts the resulting `Finding { cause, fix, confidence }` back:
+
+- GitHub Actions: GitHub App + Checks API (built first)
+- GitLab CI: pipeline webhooks → MR notes
+- Jenkins: a `post { failure { ... } }` step sends logs → build page / Teams
+- Anything else: `devpilot analyze --logs build.log` CLI (CircleCI, Azure DevOps, Bitbucket…)
+
+Design the interfaces from M1, but only build the GitHub adapter until M15.
+
 ---
 
 ## Milestones
@@ -91,6 +100,7 @@ Each milestone = one feature + one DevOps / system-design concept.
 | M12 | **SaaS deploy** on Cloudflare (Workers, Pages, Queues) + serverless Postgres                                                                                                                    | **Terraform** (Cloudflare provider), auto deploy on `main`                |
 | M13 | **Self-hosted mode**: Helm chart                                                                                                                                                                | **Kubernetes** (kind in CI), **Terraform AWS** (free tier, apply/destroy) |
 | M14 | README, system design doc, demo video, landing page                                                                                                                                             | GitHub Marketplace listing, release pipeline                              |
+| M15 | **GitLab + Jenkins adapters + universal `devpilot` CLI**                                                                                                                                        | Adapter contract tests (same fixtures for every CI)                       |
 
 Status: Planning ✅ · Next: M0 🟡
 
