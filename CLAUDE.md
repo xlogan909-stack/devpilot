@@ -1,0 +1,103 @@
+# CLAUDE.md
+
+## About This Repo
+
+**DevPilot**: an "AI SRE" / DevOps copilot, built as a **multi-tenant GitHub App**. Any company can install it on their GitHub org. When CI fails, the agent reads the logs and points to the cause and a fix. It reviews PRs, answers from runbooks and docs (RAG), and proposes fix PRs only after **human approval** (in the dashboard, Teams or Slack).
+
+It runs in two ways:
+
+1. **SaaS** on the Cloudflare free plan: a public demo that anyone can install.
+2. **Self-hosted** with a Helm chart and Terraform on the company's own AWS/Kubernetes, for companies that don't want their code to leave.
+
+Logan's flagship portfolio project. Target: **remote AI Engineer / AI Automation / Platform roles in Europe, the Middle East (UAE, Saudi, Qatar) and the West (US, UK, CA, AU).** India is not a target.
+
+Rollout: (1) Logan's own repos → (2) a read-only demo at Logan's company (GitHub + GitHub Actions + **Teams** + AWS), deployed there only after approval → (3) public launch on GitHub Marketplace.
+
+Previous project: `../ai-support-agent` (TS agent, RAG, evals, MCP). Its patterns (callLLM wrapper, guard, cost log, evals gate) get reused here.
+
+---
+
+## Claude ke liye rules ⚠️
+
+1. **Simple Hinglish, short jawab.** Technical word aaye to ek line mein samjhao. Example pehle, theory baad mein.
+2. **One step at a time.** Ek message mein ek chhota step, phir review, phir agla.
+3. **Setup Claude karega**: packages, configs, folders, containers.
+4. **App ka code Logan pehle khud try karega.** Claude function ka naam, uska kaam aur hints dega. Logan atke to Claude likhe, aur phir Logan ek line mein samjhaye ki code kya karta hai.
+5. **YAML, Dockerfile, Helm aur Terraform ka pehla draft Logan likhega.** Claude hints dega aur review karega.
+6. Review senior dev jaisa hoga: kya sahi hai, kya galat hai, aur kyun. Short mein.
+7. Har milestone ke end mein **2–3 interview sawaal**, focus system design aur trade-offs pe.
+8. Library ki API ya options batane se pehle docs check karo. Cloudflare aur GitHub ke free limits bhi har milestone pe dobara verify karo.
+9. **Koi paid resource nahi.** AWS pe sirf free tier, budget alarm ke saath, aur `terraform destroy` turant. EKS paid hai, isliye cluster `kind` pe chalega.
+10. Company ka code ya data **kabhi bhi** is public repo mein nahi aayega. Demo sirf Logan ke test repos pe.
+
+---
+
+## Tech Stack
+
+| Area             | Tool                                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| API / webhooks   | TypeScript + **Hono** (runs on Cloudflare Workers _and_ Node, so one codebase serves both modes)              |
+| AI / RAG / evals | **Python** + FastAPI: log parsing, ingestion, RAG experiments, eval harness (pytest)                          |
+| Agent runtime    | TypeScript agent loop (no framework) + MCP server                                                             |
+| LLM              | Provider-agnostic `callLLM` (Groq by default, **BYOK**: OpenAI/Azure/Anthropic per tenant), model from env    |
+| DB               | PostgreSQL + **pgvector** everywhere (SaaS: serverless Postgres free tier; self-hosted: in-cluster)           |
+| Cache / queue    | Redis (self-hosted) · Cloudflare Queues / KV (SaaS), behind one small interface                               |
+| Frontend         | React + Vite + TypeScript, Tailwind, i18n (EN / DE / **AR with RTL**)                                         |
+| Integrations     | GitHub App (webhooks, Checks API), **Microsoft Teams** (Adaptive Cards), Slack                                |
+| Observability    | pino logs, OpenTelemetry traces, per-tenant cost and latency                                                  |
+| Testing          | Vitest (TS), pytest (Python), Playwright (UI e2e)                                                             |
+| DevOps           | Docker, Compose, GitHub Actions, **Terraform** (Cloudflare + AWS providers), **Kubernetes** (kind) + **Helm** |
+
+---
+
+## Architecture (short)
+
+```
+GitHub org ──webhook──▶ API (Hono) ──verify signature──▶ queue ──▶ worker
+                                                                     │
+          ┌──────────────────────────────────────────────────────────┘
+          ▼
+   Agent loop ── tools: getFailedJobLogs · readFile · searchCode · searchRunbooks (RAG) · gitBlame
+          │
+          ├─▶ comment on the PR / Check Run   (read-only mode)
+          └─▶ "fix PR" proposal ──▶ human approval (dashboard / Teams / Slack) ──▶ open PR
+
+Tenancy: every row has installation_id · per-tenant settings, BYOK keys (encrypted), quotas, audit log
+Privacy: secrets/PII redacted before any LLM call · logs trimmed · nothing stored longer than needed
+```
+
+---
+
+## Milestones
+
+Each milestone = one feature + one DevOps / system-design concept.
+
+| #   | Feature                                                                                    | DevOps / System design                                                    |
+| --- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| M0  | Monorepo setup (TS + Python), lint/format/test                                             | CI for both languages, `main` ruleset                                     |
+| M1  | GitHub App: webhook receiver, signature check, installations → tenants (DB schema)         | Docker Compose (api + postgres + redis), idempotent webhooks              |
+| M2  | **CI triage v1**: failed workflow → fetch logs → LLM explanation → PR/Check comment        | Queue + worker, retries, dead-letter                                      |
+| M3  | Log pipeline (Python): trim, dedupe, **secret/PII redaction**                              | pytest in CI, labeled failure fixtures                                    |
+| M4  | **Advanced RAG** over docs + runbooks: hybrid search, reranking, citations, "I don't know" | Ingestion jobs, embeddings cache                                          |
+| M5  | Agent loop with tools + MCP server                                                         | OpenTelemetry traces, cost per tenant                                     |
+| M6  | **Fix-PR proposals with human approval** (least-privilege permissions)                     | Security review, threat model doc                                         |
+| M7  | PR review agent                                                                            | Rate limiting, per-tenant quotas, backpressure                            |
+| M8  | **Microsoft Teams** + Slack: alerts and Approve/Reject buttons                             | Outbound integrations, retries                                            |
+| M9  | Dashboard (React): incidents, triage history, approvals, settings, cost; i18n + RTL        | Playwright e2e in CI                                                      |
+| M10 | **Evals**: triage accuracy on labeled failures + RAG metrics (retrieval@k, faithfulness)   | Evals CI gate                                                             |
+| M11 | Multi-tenancy hardening: BYOK (encrypted), privacy mode, audit log, data export/delete     | Compliance notes (GDPR, UAE/KSA PDPL)                                     |
+| M12 | **SaaS deploy** on Cloudflare (Workers, Pages, Queues) + serverless Postgres               | **Terraform** (Cloudflare provider), auto deploy on `main`                |
+| M13 | **Self-hosted mode**: Helm chart                                                           | **Kubernetes** (kind in CI), **Terraform AWS** (free tier, apply/destroy) |
+| M14 | README, system design doc, demo video, landing page                                        | GitHub Marketplace listing, release pipeline                              |
+
+Status: Planning ✅ · Next: M0 🟡
+
+---
+
+## Security
+
+- `.env` is never committed. Only `.env.example`.
+- Webhook signatures are always verified, and the GitHub App asks for the minimum permissions.
+- Tenant keys are encrypted at rest, and secrets/PII are redacted before every LLM call.
+- Destructive actions (opening a PR, pushing) **never happen without approval**.
+- SQL always uses parameters. Model output never goes into queries or shell commands.
