@@ -32,6 +32,7 @@ Previous project: `../ai-support-agent` (TS agent, RAG, evals, MCP). Its pattern
 11. **TypeScript first.** Logan ko Python nahi aata, isliye sab kuch TS mein banega. Python sirf optional hai, M10 mein ek chhota eval script, aur woh bhi Logan ke haan bolne pe.
 12. **File structure: ek function = ek file NAHI.** Ek feature ya module ke related functions ek hi file mein rahenge (jaise `webhook.ts` mein verify, parse aur route sab). File tabhi todo jab woh ~300 lines se badi ho jaye ya uske andar do alag kaam ho rahe hon. `utils/` jaisa kachra-dabba folder nahi banana.
 13. **DRY (Don't Repeat Yourself).** Ek logic do baar likha gaya to use ek shared function mein nikalo. Lekin pehle copy pe abstraction mat banao: teesri baar same code aaye tab nikalo, ya do baar aaye aur bilkul same ho tab.
+14. **Har milestone pe concepts.** Milestone shuru hote hi 4 concepts do, ek-ek har area se: System Design, DevOps, JS/TS aur GenAI. Har concept ke saath 1 line mein woh kya hai, project mein kahan use hoga, aur YouTube pe search karne ke liye keywords. Logan inhe side-by-side YouTube lectures se seekhega.
 
 ---
 
@@ -116,7 +117,7 @@ Each milestone = one feature + one DevOps / system-design concept.
 5. **One agent, two events:** `type TriageEvent = FailureEvent | IncidentEvent` with a `kind` field. No duplicated agent logic.
 6. **Free limits:** verify the CloudWatch (especially logs query cost) and SNS free tier before starting.
 
-Status: Planning ✅ · Next: M0 🟡
+Status: M0 ✅ · M1 ✅ · Next: M2 🟡
 
 ---
 
